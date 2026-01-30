@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from concurrent.futures import ThreadPoolExecutor
 
-from redteam_framework.core.logger import logger
+from core.logger import logger
 
 # Optional imports
 try:

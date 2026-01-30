@@ -32,7 +32,7 @@ from urllib.parse import urljoin, urlparse, parse_qs, urlencode, quote
 from concurrent.futures import ThreadPoolExecutor
 from collections import defaultdict
 
-from redteam_framework.core.logger import logger
+from core.logger import logger
 
 # Optional imports
 try:

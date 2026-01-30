@@ -16,6 +16,7 @@ import sys
 import os
 import logging
 from datetime import datetime
+from pathlib import Path
 from typing import Dict, Any, Optional
 
 try:
@@ -27,6 +28,7 @@ except ImportError:
 # Framework imports
 from redteam_framework.core.config import DEFAULT_CONFIG, DEFAULT_CREDENTIALS
 from redteam_framework.core.logger import setup_logging, logger
+from redteam_framework.core.secrets import SecretsHandler
 
 from redteam_framework.modules.stealth import StealthTechniques
 from redteam_framework.modules.scanning import NetworkScanner
@@ -231,15 +233,48 @@ class RedTeamFramework:
                     if sensitive.get('credit_cards') or sensitive.get('passwords'):
                         findings.append(f"PII/credentials exfiltrated from {ip}")
         return findings
-
     def cleanup(self):
         """Clean up resources and artifacts."""
         logger.info("Cleaning up framework resources...")
-        self.advanced_network_attacks.stop_all_attacks()
-        # Data Exfiltrator session close also needs await in async context, 
-        # but cleanup is often sync. We might need to run it in loop if possible or just rely on OS cleanup
-        # This is a common issue in async cleanup.
-        self.stealth_techniques.cleanup_temp_files()
+        try:
+            self.advanced_network_attacks.stop_all_attacks()
+            self.stealth_techniques.cleanup_temp_files()
+        except Exception as e:
+            logger.warning(f"Could not clean up properly: {e}")
+
+    def initialize_framework(self):
+        """
+        Setup wizard to initialize the framework for the first time.
+        """
+        logger.info("🚀 Initializing Red Team Framework...")
+        
+        # 1. Create necessary directories
+        dirs = [
+            self.config.get('general', {}).get('output_dir', './reports'),
+            self.config.get('general', {}).get('temp_dir', '/tmp'),
+            './logs',
+            './models',
+            './wordlists'
+        ]
+        for d in dirs:
+            Path(d).mkdir(parents=True, exist_ok=True)
+            logger.info(f"Created directory: {d}")
+
+        # 2. Setup Secrets
+        secrets_handler = SecretsHandler()
+        secrets_handler.get_or_create_secret('c2_encryption_key')
+        secrets_handler.get_or_create_secret('exfiltration_encryption_key')
+        logger.info("Secrets generated and saved in secrets.json")
+
+        # 3. Create placeholder wordlist if not exists
+        wordlist_path = Path(self.config.get('brute_force', {}).get('wordlist', './wordlists/common_creds.txt'))
+        if not wordlist_path.exists():
+            wordlist_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(wordlist_path, 'w') as f:
+                f.write("admin:admin\nroot:root\nuser:password\n")
+            logger.info(f"Created placeholder wordlist: {wordlist_path}")
+
+        print("\n✅ Initialization complete. You can now run the framework using --scan or --c2-server.")
 
 async def main():
     parser = argparse.ArgumentParser(description="Comprehensive Red Team Penetration Testing Framework")
@@ -252,6 +287,7 @@ async def main():
     parser.add_argument("--stealth-level", choices=['low', 'medium', 'high'], default='medium', help="Stealth level")
     parser.add_argument("--port", type=int, default=8080, help="Port for C2 server")
     parser.add_argument("--passive-only", action="store_true", help="Run only passive reconnaissance")
+    parser.add_argument("--init", action="store_true", help="Initialize framework (create dirs, generate keys)")
     
     args = parser.parse_args()
 
@@ -288,6 +324,10 @@ async def main():
         sys.exit(1)
 
     framework = RedTeamFramework(config)
+    
+    if args.init:
+        framework.initialize_framework()
+        sys.exit(0)
     
     try:
         if args.c2_server:

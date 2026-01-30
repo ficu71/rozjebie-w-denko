@@ -27,7 +27,7 @@ from enum import Enum
 from urllib.parse import urlparse
 from concurrent.futures import ThreadPoolExecutor
 
-from redteam_framework.core.logger import logger
+from core.logger import logger
 
 # Optional imports
 try:

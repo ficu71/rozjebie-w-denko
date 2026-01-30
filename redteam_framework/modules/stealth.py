@@ -3,10 +3,11 @@ import random
 import os
 import subprocess
 import logging
-from typing import Dict, Any, List
+from datetime import datetime
+from typing import Dict, Any, List, Optional
 
 # Local imports
-from redteam_framework.core.logger import logger
+from core.logger import logger
 
 class StealthTechniques:
     """
@@ -141,7 +142,61 @@ class StealthTechniques:
         except:
             pass
 
+        # 5. Advanced Anti-Forensics (if configured)
+        if self.stealth_level == 'high':
+            logger.info("Applying advanced anti-forensics...")
+            # Wipe free space in common temp locations
+            self.wipe_free_space('/tmp')
+            if 'temp_files' in target_info:
+                for file_path in target_info['temp_files']:
+                    self.manipulate_time_stamps(file_path)
+
         logger.info("Cleanup completed.")
+
+    def manipulate_time_stamps(self, file_path: str, new_time: Optional[datetime] = None) -> bool:
+        """
+        Manipulate file timestamps (timestomp) to blend in with others.
+        """
+        try:
+            if not os.path.exists(file_path):
+                return False
+                
+            if new_time is None:
+                # Set to a random time in the past (e.g., 6-12 months ago)
+                import time
+                past_time = time.time() - random.randint(180, 365) * 24 * 3600
+                os.utime(file_path, (past_time, past_time))
+            else:
+                timestamp = new_time.timestamp()
+                os.utime(file_path, (timestamp, timestamp))
+            
+            logger.debug(f"Timestomped file: {file_path}")
+            return True
+        except Exception as e:
+            logger.error(f"Timestamp manipulation failed: {e}")
+            return False
+
+    def wipe_free_space(self, path: str = '/tmp') -> bool:
+        """
+        Wipe free disk space in a directory to prevent recovery of deleted files.
+        """
+        try:
+            if not os.path.exists(path):
+                return False
+                
+            wipe_file = os.path.join(path, f".wipe_{random.randint(1000, 9999)}")
+            logger.debug(f"Wiping free space at {path}...")
+            
+            # Write zeros until some limit or failure (simplified)
+            with open(wipe_file, 'wb') as f:
+                # Write 50MB of zeros
+                f.write(b'\x00' * (50 * 1024 * 1024))
+            
+            os.remove(wipe_file)
+            return True
+        except Exception as e:
+            logger.error(f"Free space wiping failed: {e}")
+            return False
 
     def randomize_packet_ttl(self) -> int:
         """Randomize TTL to mimic different OS fingerprints."""

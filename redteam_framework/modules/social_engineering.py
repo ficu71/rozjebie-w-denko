@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from urllib.parse import urlparse, urljoin
 
-from redteam_framework.core.logger import logger
+from core.logger import logger
 
 # Optional imports
 try:

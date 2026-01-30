@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+env/
+venv/
+ENV/
+build/
+dist/
+*.egg-info/
+
+# Logs
+logs/
+*.log
+
+# Databases
+*.db
+*.sqlite3
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Environment variables
+.env
+secrets.json
+
+# Tool specific
+.gemini/
+.agent/
+brain/
+downloads_extracted/
+extracted_modules/
+txt/
+wordlists/
+*.webarchive
+*.html
+*.json
+!redteam_framework/config/*.json
+!redteam_framework/data/*.json

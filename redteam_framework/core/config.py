@@ -1,4 +1,10 @@
 # Default Configuration
+from redteam_framework.core.secrets import SecretsHandler
+
+# Initialize secrets
+_secrets = SecretsHandler()
+_c2_key = _secrets.get_or_create_secret('c2_encryption_key')
+_exfil_key = _secrets.get_or_create_secret('exfiltration_encryption_key')
 
 DEFAULT_CONFIG = {
     'general': {
@@ -23,7 +29,7 @@ DEFAULT_CONFIG = {
     },
     'exfiltration': {
         'c2_url': "http://127.0.0.1:8080/exfiltrate",
-        'encryption_key': "your-32-byte-encryption-key-here-32bytes!!",
+        'encryption_key': _exfil_key,
         'method': "https",  # 'https', 'dns', 'icmp', 'email'
         'proxy_url': None
     },
@@ -43,7 +49,7 @@ DEFAULT_CONFIG = {
     'c2_server': {
         'host': "0.0.0.0",
         'port': 8080,
-        'encryption_key': "your-32-byte-encryption-key-here-32bytes!!"
+        'encryption_key': _c2_key
     },
     'advanced_network_attacks': {
         'mitm': {

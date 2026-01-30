@@ -35,7 +35,103 @@ class ReportGenerator:
             json.dump(report_data, f, indent=2, ensure_ascii=False)
         
         logger.info(f"Report generated: {report_filename}")
-        return str(report_filename)
+        
+        # Generate other formats if configured
+        generated_files = [str(report_filename)]
+        if self.config.get('generate_markdown', True):
+            generated_files.append(self.generate_markdown_report(report_data))
+        if self.config.get('generate_html', True):
+            generated_files.append(self.generate_html_report(report_data))
+            
+        return generated_files[0] if len(generated_files) == 1 else generated_files
+
+    def generate_markdown_report(self, report_data: Dict[str, Any]) -> str:
+        """Generate a professional Markdown report."""
+        md = f"# Red Team Framework - Penetration Test Report\n\n"
+        md += f"**Date**: {report_data['scan_time']}\n"
+        md += f"**Target**: {report_data['target_network']}\n\n"
+        
+        md += "## Executive Summary\n"
+        md += f"{report_data['executive_summary']}\n\n"
+        
+        md += "## Security Posture\n"
+        md += f"**Risk Level**: {report_data['security_posture']['risk_level'].upper()}\n\n"
+        md += f"{report_data['security_posture']['description']}\n\n"
+        
+        md += "## Critical Findings\n"
+        for finding in report_data['critical_findings']:
+            md += f"- ⚠️ {finding}\n"
+        md += "\n"
+        
+        md += "## Recommendations\n"
+        for rec in report_data['recommendations']:
+            md += f"- ✅ {rec}\n"
+            
+        filename = self.output_dir / f"{self.config.get('report_filename_prefix', 'report')}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
+        with open(filename, 'w') as f:
+            f.write(md)
+        return str(filename)
+
+    def generate_html_report(self, report_data: Dict[str, Any]) -> str:
+        """Generate a modern HTML report with a clean aesthetic."""
+        html_template = """
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Security Report</title>
+            <style>
+                body { font-family: 'Inter', sans-serif; background: #0f172a; color: #f8fafc; line-height: 1.6; padding: 2rem; }
+                .container { max-width: 800px; margin: 0 auto; background: #1e293b; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+                h1 { color: #38bdf8; border-bottom: 2px solid #334155; padding-bottom: 0.5rem; }
+                h2 { color: #f472b6; margin-top: 2rem; }
+                .risk-critical { color: #ef4444; font-weight: bold; }
+                .finding { background: #334155; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; border-left: 4px solid #ef4444; }
+                .recommendation { background: #334155; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; border-left: 4px solid #10b981; }
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <h1>Red Team Framework Report</h1>
+                <p><strong>Target:</strong> {target}</p>
+                <p><strong>Date:</strong> {date}</p>
+                
+                <h2>Executive Summary</h2>
+                <pre style="white-space: pre-wrap;">{summary}</pre>
+                
+                <h2>Security Posture</h2>
+                <p class="risk-{risk_level}">Risk Level: {risk_level_upper}</p>
+                <p>{risk_desc}</p>
+                
+                <h2>Critical Findings</h2>
+                {findings}
+                
+                <h2>Recommendations</h2>
+                {recommendations}
+            </div>
+        </body>
+        </html>
+        """
+        
+        findings_html = "".join([f'<div class="finding">{f}</div>' for f in report_data['critical_findings']])
+        recs_html = "".join([f'<div class="recommendation">{r}</div>' for r in report_data['recommendations']])
+        
+        html = html_template.format(
+            target=report_data['target_network'],
+            date=report_data['scan_time'],
+            summary=report_data['executive_summary'],
+            risk_level=report_data['security_posture']['risk_level'],
+            risk_level_upper=report_data['security_posture']['risk_level'].upper(),
+            risk_desc=report_data['security_posture']['description'],
+            findings=findings_html,
+            recommendations=recs_html
+        )
+        
+        filename = self.output_dir / f"{self.config.get('report_filename_prefix', 'report')}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.html"
+        with open(filename, 'w') as f:
+            f.write(html)
+        return str(filename)
 
     def _generate_executive_summary(self, results: Dict[str, Any]) -> str:
         """Generate high-level executive summary."""

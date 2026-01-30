@@ -32,8 +32,8 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import threading
 
-from redteam_framework.core.logger import logger
-from redteam_framework.core.config import DEFAULT_CREDENTIALS
+from core.logger import logger
+from core.config import DEFAULT_CREDENTIALS
 
 # Optional imports with graceful fallback
 try:

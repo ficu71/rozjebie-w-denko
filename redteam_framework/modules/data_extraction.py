@@ -4,7 +4,7 @@ import os
 import re
 from typing import Dict, Any, List, Optional
 
-from redteam_framework.core.logger import logger
+from core.logger import logger
 
 class DataExtractor:
     """

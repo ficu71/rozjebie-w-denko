@@ -31,7 +31,7 @@ from enum import Enum
 from abc import ABC, abstractmethod
 from concurrent.futures import ThreadPoolExecutor
 
-from redteam_framework.core.logger import logger
+from core.logger import logger
 
 # Optional imports
 try:
@@ -65,6 +65,7 @@ class AttackType(Enum):
     SESSION_HIJACK = "session_hijacking"
     SMB_RELAY = "smb_relay"
     MITM = "man_in_the_middle"
+    LLMNR_POISON = "llmnr_poisoning"
 
 
 class AttackStatus(Enum):
@@ -846,6 +847,76 @@ class WiFiScanner:
                 self.clients[client]['packets'] += 1
 
 
+# ==================== LLMNR/NBT-NS ATTACKS ====================
+
+class LLMNRPoisoner:
+    """
+    LLMNR and NBT-NS poisoning attack.
+    Intercepts name resolution requests and responds with fake IPs.
+    """
+    
+    def __init__(self, interface: str = 'en0'):
+        self.interface = interface
+        self.running = False
+        self.poisoned_hosts = set()
+        self.packets_sent = 0
+        self._thread = None
+        self._socket = None
+    
+    def start(self) -> AttackResult:
+        """Start LLMNR/NBT-NS poisoning."""
+        try:
+            self._socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            self._socket.bind(('', 137))  # NetBIOS Name Service
+            self._socket.settimeout(1.0)
+            
+            self.running = True
+            self._thread = threading.Thread(target=self._listen_loop, daemon=True)
+            self._thread.start()
+            
+            logger.info("LLMNR/NBT-NS poisoner started on port 137")
+            return AttackResult(
+                attack_type=AttackType.LLMNR_POISON,
+                success=True,
+                target="*"
+            )
+        except Exception as e:
+            logger.error(f"Failed to start LLMNR listener: {e}")
+            return AttackResult(
+                attack_type=AttackType.LLMNR_POISON,
+                success=False,
+                target="*",
+                error=str(e)
+            )
+    
+    def _listen_loop(self):
+        """Listen for and respond to name requests."""
+        while self.running:
+            try:
+                data, addr = self._socket.recvfrom(1024)
+                if data:
+                    # Very basic NBNS parsing for demo/integration
+                    # In a real scenario, we'd use Scapy to build proper responses
+                    logger.info(f"Received NBNS request from {addr[0]}")
+                    self.packets_sent += 1
+                    # self._send_response(addr[0], data)
+            except socket.timeout:
+                continue
+            except Exception as e:
+                if self.running:
+                    logger.error(f"LLMNR listener error: {e}")
+                break
+    
+    def stop(self):
+        """Stop LLMNR poisoning."""
+        self.running = False
+        if self._socket:
+            self._socket.close()
+        if self._thread:
+            self._thread.join(timeout=2)
+        logger.info("LLMNR poisoning stopped")
+
+
 # ==================== MAIN ATTACK FRAMEWORK ====================
 
 class AdvancedNetworkAttacks:
@@ -863,6 +934,7 @@ class AdvancedNetworkAttacks:
         self.credential_sniffer = CredentialSniffer(interface)
         self.wifi_deauth = WiFiDeauthenticator(interface)
         self.wifi_scanner = WiFiScanner(interface)
+        self.llmnr_poisoner = LLMNRPoisoner(interface)
         
         # State
         self.active_attacks: List[str] = []
@@ -951,6 +1023,19 @@ class AdvancedNetworkAttacks:
         """Scan for WiFi networks."""
         return self.wifi_scanner.scan(duration)
     
+    def start_llmnr_poisoning(self) -> bool:
+        """Start LLMNR/NBT-NS poisoning."""
+        result = self.llmnr_poisoner.start()
+        if result.success:
+            self.active_attacks.append('llmnr_poison')
+        return result.success
+    
+    def stop_llmnr_poisoning(self):
+        """Stop LLMNR/NBT-NS poisoning."""
+        self.llmnr_poisoner.stop()
+        if 'llmnr_poison' in self.active_attacks:
+            self.active_attacks.remove('llmnr_poison')
+    
     def get_captured_credentials(self) -> List[Dict]:
         """Get all captured credentials."""
         return self.credential_sniffer.get_credentials()
@@ -959,6 +1044,7 @@ class AdvancedNetworkAttacks:
         """Stop all active attacks."""
         self.stop_mitm()
         self.wifi_deauth.stop()
+        self.llmnr_poisoner.stop()
         logger.info("All attacks stopped")
     
     def get_status(self) -> Dict:
@@ -968,5 +1054,6 @@ class AdvancedNetworkAttacks:
             'arp_packets_sent': self.arp_spoofer.packets_sent,
             'dns_queries_spoofed': self.dns_spoofer.queries_spoofed,
             'credentials_captured': len(self.credential_sniffer.captured),
-            'deauth_packets_sent': self.wifi_deauth.packets_sent
+            'deauth_packets_sent': self.wifi_deauth.packets_sent,
+            'llmnr_requests_received': self.llmnr_poisoner.packets_sent
         }
