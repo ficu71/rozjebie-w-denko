@@ -54,10 +54,62 @@ class MobileIoTSupport:
             return False
 
     async def scan_iot_devices(self, network_range: str) -> List[Dict]:
-        """Scan for common IoT devices."""
+        """
+        Scan for common IoT devices using service discovery.
+        Looks for RTSP, mDNS, UPnP, and other common IoT ports.
+        """
         logger.info(f"Scanning {network_range} for IoT devices...")
-        # Placeholder for nmap/service discovery
-        return [
-            {'ip': '192.168.1.50', 'type': 'Smart TV', 'status': 'detected'},
-            {'ip': '192.168.1.10', 'type': 'IP Camera', 'status': 'detected'}
-        ]
+        discovered_devices = []
+        
+        # Common IoT ports: 
+        # 554 (RTSP), 8008 (Chromecast), 1900 (UPnP), 5000 (Synology/others), 
+        # 8080 (Common Web Admin), 3478 (STUN), 5353 (mDNS)
+        iot_ports = "554,1900,5000,5353,8008,8080"
+        
+        try:
+            # Use nmap for service discovery on common IoT ports
+            cmd = [
+                "nmap", "-p", iot_ports, "--open", "-sV", 
+                "--script", "banner,http-title", network_range
+            ]
+            
+            process = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            
+            stdout, stderr = await process.communicate()
+            output = stdout.decode()
+            
+            # Simple parsing of nmap output
+            current_ip = None
+            for line in output.split('\n'):
+                if "Nmap scan report for" in line:
+                    current_ip = line.split()[-1].strip('()')
+                elif "/tcp" in line and "open" in line and current_ip:
+                    # Identify based on port or service name
+                    service_info = line.split(maxsplit=2)
+                    port = service_info[0]
+                    service = service_info[2] if len(service_info) > 2 else "Unknown"
+                    
+                    dev_type = "IoT Device"
+                    if "554" in port: dev_type = "IP Camera / RTSP"
+                    elif "5353" in port: dev_type = "mDNS Service"
+                    elif "8008" in port: dev_type = "Chromecast / Google Home"
+                    elif "1900" in port: dev_type = "UPnP Device"
+                    
+                    discovered_devices.append({
+                        'ip': current_ip,
+                        'port': port,
+                        'service': service,
+                        'type': dev_type,
+                        'status': 'detected'
+                    })
+            
+            logger.info(f"Discovered {len(discovered_devices)} potential IoT devices")
+            return discovered_devices
+            
+        except Exception as e:
+            logger.error(f"Error scanning for IoT devices: {e}")
+            return []

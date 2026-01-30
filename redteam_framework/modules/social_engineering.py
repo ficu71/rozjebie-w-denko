@@ -161,13 +161,13 @@ class EmailTemplates:
 <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
 <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
     <div style="padding: 30px 20px; text-align: center;">
-        <img src="https://via.placeholder.com/80" alt="Document" style="margin-bottom: 20px;">
+        <div style="width: 80px; height: 80px; background: #4285f4; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; font-size: 32px; font-weight: bold;">F</div>
         <h2>{{ sender_name }} shared a file with you</h2>
-        <p style="color: #666;">{{ document_name }}</p>
-        <div style="background: #f5f5f5; padding: 20px; margin: 20px 0; border-radius: 5px;">
-            <p style="margin: 0;">{{ message }}</p>
+        <p style="color: #666;">{{ document_name }} (1.2 MB)</p>
+        <div style="background: #f5f5f5; padding: 20px; margin: 20px 0; border-radius: 5px; border-left: 5px solid #4285f4;">
+            <p style="margin: 0; font-style: italic;">"{{ message }}"</p>
         </div>
-        <a href="{{ phishing_url }}" style="background: #4285f4; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block;">Open Document</a>
+        <a href="{{ phishing_url }}" style="background: #4285f4; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">Open in Shared Drive</a>
     </div>
 </div>
 </body>

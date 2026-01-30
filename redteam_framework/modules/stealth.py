@@ -244,16 +244,33 @@ class StealthTechniques:
     def rotate_ip_if_possible(self):
         """
         Rotate IP address if using a service that supports it (e.g., Tor).
-        This is a placeholder - real implementation depends on network setup.
+        This implementation attempts to rotate Tor circuits via control port.
         """
-        if self.proxy_url and 'tor' in self.proxy_url.lower():
+        if not self.use_proxy or not self.proxy_url:
+            return
+
+        if 'tor' in self.proxy_url.lower() or ':9050' in self.proxy_url or ':9150' in self.proxy_url:
+            logger.info("Attempting to rotate Tor circuit for new IP...")
+            
+            # Method 1: Using 'stem' library if available (professional way)
             try:
-                # Signal Tor to get a new circuit
-                subprocess.run(['tor', '--hash-password', 'newnym'], 
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                logger.info("Requested new Tor circuit.")
+                from stem import Signal
+                from stem.control import Controller
+                with Controller.from_port(port=9051) as controller:
+                    controller.authenticate()  # Requires Tor control port password or cookie
+                    controller.signal(Signal.NEWNYM)
+                logger.info("Tor circuit rotated via control port 9051")
+                return
             except:
-                logger.warning("Could not request new Tor circuit.")
+                pass
+
+            # Method 2: Shell command fallback
+            try:
+                # Common way for local Tor instances
+                subprocess.run(['killall', '-HUP', 'tor'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                logger.info("Tor circuit rotated via HUP signal.")
+            except:
+                logger.warning("Could not rotate IP: Tor control methods failed.")
 
     def apply_evasion_techniques(self, url: str) -> Dict[str, Any]:
         """
